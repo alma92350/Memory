@@ -41,6 +41,11 @@
       setBest: function (v) { Store.setBest(def.id, v); },
       isComplete: function () { return Store.isComplete(def.id); },
 
+      // Pause the game and present "what next?" choices (over the fireworks).
+      panel: function (cfg) { showPanel(cfg); },
+      closePanel: function () { closePanel(); },
+      exit: function () { showHub(); },
+
       // Intermediate achievement: light celebration.
       milestone: function (text) {
         FX.play("levelup");
@@ -109,7 +114,60 @@
   }
 
   function runCleanup() {
+    closePanel();
     if (activeCleanup) { try { activeCleanup(); } catch (e) {} activeCleanup = null; }
+  }
+
+  /* ---------- Pause / choice panel ---------- *
+   * A modal shown when a level is cleared. The game stops scheduling work
+   * while it's open, so play is paused while the fireworks celebrate. */
+  var panelEl = null;
+
+  function showPanel(cfg) {
+    closePanel();
+    cfg = cfg || {};
+    panelEl = document.createElement("div");
+    panelEl.className = "modal-overlay";
+
+    var card = document.createElement("div");
+    card.className = "modal-card";
+
+    if (cfg.heading) {
+      var h = document.createElement("h3");
+      h.textContent = cfg.heading;
+      card.appendChild(h);
+    }
+    if (cfg.message) {
+      var p = document.createElement("p");
+      p.innerHTML = cfg.message;
+      card.appendChild(p);
+    }
+
+    var row = document.createElement("div");
+    row.className = "modal-actions";
+    var primaryBtn = null;
+    (cfg.buttons || []).forEach(function (b) {
+      var btn = document.createElement("button");
+      btn.className = "btn" + (b.primary ? "" : " ghost");
+      btn.textContent = b.label;
+      btn.addEventListener("click", function () {
+        // Default behaviour: close the panel, then run the handler.
+        closePanel();
+        if (b.onClick) b.onClick();
+      });
+      row.appendChild(btn);
+      if (b.primary && !primaryBtn) primaryBtn = btn;
+    });
+    card.appendChild(row);
+    panelEl.appendChild(card);
+    document.body.appendChild(panelEl);
+    // Focus the primary button so Enter advances quickly.
+    if (primaryBtn) primaryBtn.focus();
+  }
+
+  function closePanel() {
+    if (panelEl && panelEl.parentNode) panelEl.parentNode.removeChild(panelEl);
+    panelEl = null;
   }
 
   function showHub() {

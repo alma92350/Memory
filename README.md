@@ -24,6 +24,20 @@ Each game escalates in difficulty as you succeed. Intermediate wins fire a quick
 burst; reaching the objective fires a full fireworks show. Completing **all five**
 objectives sets off a sustained grand-finale fireworks display.
 
+### Levels, pausing & training
+
+Every game is split into levels (e.g. the path length in Spatial Recall, the
+number of digits in Digit Span). When you clear a level the game **pauses** so
+you can enjoy the fireworks, then offers a choice:
+
+- **↻ Replay this level** — repeat the same difficulty to train it, or
+- **Next level →** — advance to a harder level, or
+- **↩ Back to games** — return to the hub.
+
+Memory Match also has quick level-jump buttons so you can drill any unlocked
+board directly. Because play is paused behind the choice panel, the fireworks
+never compete with the next round.
+
 ## Project structure
 
 ```
@@ -50,6 +64,8 @@ add a `<script>` tag for it in `index.html`. The `api` gives you:
 
 - `api.milestone(text)` — light celebration (burst + announcement)
 - `api.reachObjective(text)` — full celebration; auto-triggers the finale when all objectives are done
+- `api.panel({ heading, message, buttons })` — pause the game and show a modal of choices (e.g. replay / next level); `buttons` is a list of `{ label, onClick, primary }`. The panel renders above the fireworks and closes itself before running a button's handler.
+- `api.closePanel()` / `api.exit()` — dismiss the panel / return to the hub
 - `api.announce(text, opts)` / `api.play(soundName)` — banners & sounds
 - `api.best()` / `api.setBest(value)` — per-game best score
 - `api.isComplete()` — whether the objective was already met

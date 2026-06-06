@@ -3,15 +3,18 @@
   "use strict";
 
   var KEYS = ["g", "r", "y", "b"];
-  var TARGET = 8; // reach a sequence of this length to complete the objective
+  var START = 3;
+  var TARGET = 8; // reproduce a sequence of this length to complete the objective
 
   function mount(root, api) {
-    var seq = [], input = [], playing = false, accepting = false, best = api.best();
+    var level = START;           // current sequence length ("level")
+    var seq = [], input = [], playing = false, accepting = false, timer = null;
+    var best = api.best();
 
     root.innerHTML =
       '<div class="stat-row">' +
-        '<div class="stat"><div class="label">Round</div><div class="value" id="s-round">0</div></div>' +
-        '<div class="stat"><div class="label">Length</div><div class="value" id="s-len">0</div></div>' +
+        '<div class="stat"><div class="label">Level</div><div class="value" id="s-level">' + START + '</div></div>' +
+        '<div class="stat"><div class="label">Steps so far</div><div class="value" id="s-step">0</div></div>' +
         '<div class="stat"><div class="label">Best</div><div class="value" id="s-best">' + best + '</div></div>' +
       '</div>' +
       '<div class="obj-progress"><div class="bar"><div class="fill" id="s-fill"></div></div>' +
@@ -23,12 +26,15 @@
         '<div class="pad y" data-k="y"></div>' +
         '<div class="pad b" data-k="b"></div>' +
       '</div>' +
-      '<div class="controls"><button class="btn" id="s-start">Start</button></div>';
+      '<div class="controls">' +
+        '<button class="btn" id="s-start">Start level ' + START + '</button>' +
+      '</div>';
 
     var msg = root.querySelector("#s-msg");
+    var startBtn = root.querySelector("#s-start");
     function setStat(id, v) { root.querySelector(id).textContent = v; }
     function updateFill() {
-      root.querySelector("#s-fill").style.width = Math.min((seq.length / TARGET) * 100, 100) + "%";
+      root.querySelector("#s-fill").style.width = Math.min((level / TARGET) * 100, 100) + "%";
     }
 
     var pads = {};
@@ -44,11 +50,13 @@
       setTimeout(function () { pads[k].classList.remove("lit"); }, dur || 380);
     }
 
-    function nextRound() {
-      input = [];
-      seq.push(KEYS[(Math.random() * KEYS.length) | 0]);
-      setStat("#s-round", seq.length);
-      setStat("#s-len", seq.length);
+    function startRound(len) {
+      level = len;
+      seq = []; input = [];
+      for (var i = 0; i < len; i++) seq.push(KEYS[(Math.random() * KEYS.length) | 0]);
+      setStat("#s-level", level);
+      setStat("#s-step", "0/" + level);
+      startBtn.textContent = "Restart level " + level;
       updateFill();
       playback();
     }
@@ -57,10 +65,10 @@
       playing = true; accepting = false;
       msg.textContent = "Watch...";
       var i = 0;
-      var speed = Math.max(280, 620 - seq.length * 30);
-      var t = setInterval(function () {
+      var speed = Math.max(280, 620 - level * 30);
+      timer = setInterval(function () {
         if (i >= seq.length) {
-          clearInterval(t);
+          clearInterval(timer); timer = null;
           playing = false; accepting = true;
           msg.textContent = "Your turn!";
           return;
@@ -75,43 +83,62 @@
       light(k, 220);
       input.push(k);
       var idx = input.length - 1;
-      if (input[idx] !== seq[idx]) {
-        fail();
-        return;
-      }
+      setStat("#s-step", input.length + "/" + level);
+      if (input[idx] !== seq[idx]) { fail(); return; }
       if (input.length === seq.length) {
         accepting = false;
-        api.setBest(seq.length);
-        if (seq.length > best) { best = seq.length; setStat("#s-best", best); }
-        if (seq.length >= TARGET) {
-          msg.textContent = "Perfect recall of " + seq.length + "!";
-          api.reachObjective("Simon conquered — flawless " + TARGET + "-step memory! 🎼");
-          updateFill();
-          accepting = false; playing = false;
-          root.querySelector("#s-start").textContent = "Play again";
-          return;
-        }
-        api.play("good");
-        msg.textContent = "Correct! Get ready...";
-        setTimeout(nextRound, 900);
+        api.setBest(level);
+        if (level > best) { best = level; setStat("#s-best", best); }
+        win();
+      }
+    }
+
+    function win() {
+      var captured = level;
+      if (captured >= TARGET) {
+        msg.textContent = "Perfect recall of " + captured + "!";
+        api.reachObjective("Simon conquered — flawless " + TARGET + "-step memory! 🎼");
+        api.panel({
+          heading: "Objective complete! 🏆",
+          message: "You repeated a <b>" + captured + "-step</b> sequence. Replay this level or head back.",
+          buttons: [
+            { label: "↻ Replay level " + captured, onClick: function () { startRound(captured); } },
+            { label: "↩ Back to games", primary: true, onClick: function () { api.exit(); } }
+          ]
+        });
+      } else {
+        api.milestone("Level " + captured + " cleared! 🎵");
+        api.panel({
+          heading: "Level " + captured + " cleared! 🎵",
+          message: "Nicely done. Replay to drill this length, or take on one more step.",
+          buttons: [
+            { label: "↻ Replay level " + captured, onClick: function () { startRound(captured); } },
+            { label: "Next level (" + (captured + 1) + ") →", primary: true, onClick: function () { startRound(captured + 1); } },
+            { label: "↩ Back to games", onClick: function () { api.exit(); } }
+          ]
+        });
       }
     }
 
     function fail() {
       api.play("bad");
       accepting = false; playing = false;
-      msg.textContent = "Oops! The pattern was " + seq.length + " long. Press Start to retry.";
-      root.querySelector("#s-start").textContent = "Start";
+      var captured = level;
+      msg.textContent = "Oops! That wasn't the pattern.";
+      api.panel({
+        heading: "Not quite 😅",
+        message: "The level " + captured + " pattern slipped. Want to try this level again?",
+        buttons: [
+          { label: "↩ Back to games", onClick: function () { api.exit(); } },
+          { label: "↻ Try level " + captured + " again", primary: true, onClick: function () { startRound(captured); } }
+        ]
+      });
     }
 
-    root.querySelector("#s-start").addEventListener("click", function () {
-      seq = []; input = [];
-      setStat("#s-round", 0); setStat("#s-len", 0);
-      updateFill();
-      nextRound();
-    });
-
+    startBtn.addEventListener("click", function () { startRound(level); });
     updateFill();
+
+    return function cleanup() { if (timer) clearInterval(timer); };
   }
 
   Store.register({
@@ -119,7 +146,7 @@
     title: "Simon Sequence",
     icon: "🎼",
     type: "Auditory · Working memory",
-    blurb: "Watch and listen to a pattern of glowing pads, then repeat it. Each round adds one more step.",
+    blurb: "Watch and listen to a pattern of glowing pads, then repeat it. Each level adds one more step.",
     objectiveText: "Repeat a sequence of " + TARGET,
     mount: mount
   });

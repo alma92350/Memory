@@ -3,7 +3,7 @@
   "use strict";
 
   var EMOJIS = ["🍎","🚀","🌟","🐱","🎵","🌈","⚡","🍩","🎲","🦋","🔥","🎈","🍀","🐢","💎","🌙"];
-  // Level grid sizes (cols x rows). Final level reaching => objective.
+  // Level grid sizes (cols x rows). Clearing the final level => objective.
   var LEVELS = [
     { cols: 4, rows: 2, label: "Level 1 · 4 pairs" },
     { cols: 4, rows: 3, label: "Level 2 · 6 pairs" },
@@ -20,7 +20,7 @@
 
   function mount(root, api) {
     var level = 0;
-    var moves = 0, matched = 0, lock = false, first = null;
+    var moves = 0, matched = 0, lock = false, first = null, finished = false;
 
     root.innerHTML =
       '<div class="stat-row">' +
@@ -32,31 +32,44 @@
         '<div class="caption">Clear Level 3 (8 pairs) to complete the objective</div></div>' +
       '<div class="msg" id="m-msg">Find all the matching pairs!</div>' +
       '<div class="match-grid" id="m-grid"></div>' +
-      '<div class="controls"><button class="btn ghost small" id="m-restart">Restart level</button></div>';
+      '<div class="controls">' +
+        '<div class="level-picker" id="m-picker"></div>' +
+        '<button class="btn ghost small" id="m-restart">↻ Restart level</button>' +
+      '</div>';
 
     var grid = root.querySelector("#m-grid");
     var msg = root.querySelector("#m-msg");
 
     function setStat(id, v) { var e = root.querySelector(id); if (e) e.textContent = v; }
+    function total() { return (LEVELS[level].cols * LEVELS[level].rows) / 2; }
     function updateFill() {
-      // overall progress across levels
-      var done = level; // levels fully cleared
-      var pct = ((done) / LEVELS.length) * 100;
-      var withinPairs = total() ? (matched / total()) : 0;
-      pct += withinPairs * (100 / LEVELS.length);
+      var pct = (level / LEVELS.length) * 100 + (matched / total()) * (100 / LEVELS.length);
       root.querySelector("#m-fill").style.width = Math.min(pct, 100) + "%";
     }
-    function total() { return (LEVELS[level].cols * LEVELS[level].rows) / 2; }
 
-    function build() {
+    // Quick-jump level buttons (unlocked levels are clickable).
+    function renderPicker() {
+      var picker = root.querySelector("#m-picker");
+      picker.innerHTML = "";
+      LEVELS.forEach(function (lv, i) {
+        var b = document.createElement("button");
+        b.className = "btn ghost small" + (i === level ? " active" : "");
+        b.textContent = "Lvl " + (i + 1);
+        b.addEventListener("click", function () { startLevel(i); });
+        picker.appendChild(b);
+      });
+    }
+
+    function startLevel(idx) {
+      level = idx;
+      finished = false;
       var cfg = LEVELS[level];
       moves = 0; matched = 0; first = null; lock = false;
       setStat("#m-level", level + 1);
       setStat("#m-moves", 0);
       setStat("#m-pairs", "0/" + total());
       msg.textContent = cfg.label + " — find all pairs!";
-      var pairCount = total();
-      var picks = shuffle(EMOJIS.slice()).slice(0, pairCount);
+      var picks = shuffle(EMOJIS.slice()).slice(0, total());
       var deck = shuffle(picks.concat(picks));
       grid.style.gridTemplateColumns = "repeat(" + cfg.cols + ", auto)";
       grid.innerHTML = "";
@@ -68,11 +81,13 @@
         card.addEventListener("click", function () { flip(card); });
         grid.appendChild(card);
       });
+      renderPicker();
       updateFill();
     }
 
     function flip(card) {
-      if (lock || card.classList.contains("flipped") || card.classList.contains("matched")) return;
+      if (lock || finished) return;
+      if (card.classList.contains("flipped") || card.classList.contains("matched")) return;
       api.play("click");
       card.classList.add("flipped");
       if (!first) { first = card; return; }
@@ -86,7 +101,7 @@
         api.play("good");
         first = null;
         updateFill();
-        if (matched === total()) setTimeout(levelClear, 450);
+        if (matched === total()) { lock = true; setTimeout(levelClear, 450); }
       } else {
         lock = true;
         var a = first, b = card;
@@ -98,22 +113,39 @@
       }
     }
 
+    // Pause the game and offer replay-for-training or advance.
     function levelClear() {
-      if (level < LEVELS.length - 1) {
-        api.milestone("Level " + (level + 1) + " cleared! 🎉");
-        level++;
-        build();
-      } else {
-        // Final level done — objective reached.
+      finished = true;
+      var isLast = level >= LEVELS.length - 1;
+      var captured = level, capturedMoves = moves;
+      if (isLast) {
         api.setBest(moves);
         msg.textContent = "Board cleared in " + moves + " moves!";
         api.reachObjective("Memory Match mastered! 🃏✨");
-        updateFill();
+        api.panel({
+          heading: "Objective complete! 🏆",
+          message: "You cleared the hardest board in <b>" + capturedMoves + " moves</b>. Train it again, or head back.",
+          buttons: [
+            { label: "↻ Replay this level", onClick: function () { startLevel(captured); } },
+            { label: "↩ Back to games", primary: true, onClick: function () { api.exit(); } }
+          ]
+        });
+      } else {
+        api.milestone("Level " + (level + 1) + " cleared! 🎉");
+        api.panel({
+          heading: "Level " + (captured + 1) + " cleared! 🎉",
+          message: "Cleared in <b>" + capturedMoves + " moves</b>. Replay this level to train, or move on.",
+          buttons: [
+            { label: "↻ Replay level", onClick: function () { startLevel(captured); } },
+            { label: "Next level →", primary: true, onClick: function () { startLevel(captured + 1); } },
+            { label: "↩ Back to games", onClick: function () { api.exit(); } }
+          ]
+        });
       }
     }
 
-    root.querySelector("#m-restart").addEventListener("click", build);
-    build();
+    root.querySelector("#m-restart").addEventListener("click", function () { startLevel(level); });
+    startLevel(0);
   }
 
   Store.register({
