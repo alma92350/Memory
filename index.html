@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MindSpark · Memory Training Games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Fireworks / effects canvas (sits on top of everything) -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- Announcement banner overlay -->
+  <div id="announce" class="announce" aria-live="assertive"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🧠</span>
+      <div>
+        <h1>MindSpark</h1>
+        <p class="tagline">Train your memory, one spark at a time</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="overall-progress" title="Objectives completed">
+        <span id="objectives-count">0 / 0</span> objectives
+      </div>
+      <button id="reset-btn" class="btn ghost" title="Reset all progress">Reset</button>
+    </div>
+  </header>
+
+  <!-- ===== HUB ===== -->
+  <main id="hub" class="view active">
+    <section class="intro">
+      <h2>Pick a game and start sparking neurons ✨</h2>
+      <p>
+        Each game targets a different kind of memory. Hit a game's objective to
+        trigger a celebration — clear <strong>every</strong> objective for the
+        grand finale.
+      </p>
+    </section>
+    <div id="game-grid" class="game-grid"><!-- cards injected here --></div>
+
+    <div id="finale-banner" class="finale-banner hidden">
+      <span>🏆 Memory Master — every objective complete! 🏆</span>
+    </div>
+  </main>
+
+  <!-- ===== GAME CONTAINER ===== -->
+  <section id="game-view" class="view">
+    <div class="game-header">
+      <button id="back-btn" class="btn ghost">← Back to games</button>
+      <h2 id="game-title">Game</h2>
+      <div class="game-meta">
+        <span id="game-objective" class="objective-pill"></span>
+      </div>
+    </div>
+    <div id="game-mount" class="game-mount"><!-- active game renders here --></div>
+  </section>
+
+  <footer class="footer">
+    <p>MindSpark · A no-install memory gym. Progress is saved in your browser.</p>
+  </footer>
+
+  <!-- Engine -->
+  <script src="js/effects.js"></script>
+  <script src="js/fireworks.js"></script>
+  <script src="js/store.js"></script>
+  <!-- Games -->
+  <script src="js/games/match.js"></script>
+  <script src="js/games/simon.js"></script>
+  <script src="js/games/digits.js"></script>
+  <script src="js/games/spatial.js"></script>
+  <script src="js/games/nback.js"></script>
+  <!-- App -->
+  <script src="js/app.js"></script>
+</body>
+</html>
